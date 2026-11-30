@@ -138,6 +138,32 @@ def main():
                               ("read my line", 10), ("read their line", 11)):
                 hints[name] += r[col]
             hints[OUT.get(r[1], r[1])] += 1
+    # The four waits a line carries since 2026-11-30 (columns 12-15), in
+    # seconds, -1 where there was none to time. Older rows have none.
+    waits = collections.defaultdict(lambda: [[], [], [], []])
+    for s in sessions:
+        for r in s["lines"]:
+            if len(r) < 16:
+                continue
+            kind = ("passed by voice" if r[1] == "v" else "quiet-beat pass" if r[1] == "q"
+                    else "finished by hand" if r[1] in "gn" else None)
+            if not kind:
+                continue
+            short = "1-3 words" if r[2] <= 3 else "4+ words"
+            for k in ((device(s.get("ua", "")), kind, short), (device(s.get("ua", "")), kind, "all")):
+                for n in range(4):
+                    if r[12 + n] >= 0:
+                        waits[k][n].append(r[12 + n])
+    if waits:
+        med = lambda v: ("%5.1f" % sorted(v)[len(v) // 2]) if v else "    -"
+        p90 = lambda v: ("%5.1f" % sorted(v)[(len(v) * 9) // 10]) if v else "    -"
+        print("\nWAITS, median and 9-in-10 seconds: line up to cue voice | listen asked to mic listening"
+              " | listen asked to first thing heard | last thing heard to the line ending")
+        for k in sorted(waits):
+            w = waits[k]
+            print("  %-12s %-16s %-9s n %4d   %s %s | %s %s | %s %s | %s %s" % (
+                k + (max(len(x) for x in w),) + tuple(f(x) for x in w for f in (med, p90))))
+
     print("\nTOTALS")
     for name, n in hints.most_common():
         print("  %-16s %d" % (name, n))

@@ -1245,7 +1245,7 @@ function speak(t,pace,who,done,lid){
   let fin=false;
   const ok=()=>{if(!fin){fin=true;liveClips.delete(a);done();}};
   const bad=()=>{if(!fin){fin=true;liveClips.delete(a);ttsSpeak(t,pace,who,done);}};
-  a.onended=ok;a.onerror=bad;
+  a.onended=ok;a.onerror=bad;a.onplaying=noteVoice;
   a.play().catch(bad);
   return;
  }
@@ -1265,7 +1265,7 @@ function ttsSpeak(t,pace,who,done,again){if(!t){done();return;}const u=new Speec
  // move: done() is guaranteed, once, by whichever signal arrives first.
  let fin=false,began=false;const gen=ttsGen,online=!!v&&v.localService===false;
  const fin1=()=>{if(!fin){fin=true;clearTimeout(guard);clearTimeout(late);done();}};
- u.onstart=()=>{began=true;if(online)netFails=0;mlog("cue voice started");};
+ u.onstart=()=>{began=true;if(online)netFails=0;noteVoice();mlog("cue voice started");};
  u.onend=()=>{ttsEnd=performance.now();mlog("cue voice ended");fin1();};u.onerror=fin1;
  const est=1200+t.split(" ").length*430/u.rate;
  const guard=setTimeout(()=>{if(!fin){mlog("cue voice never reported its end");SESS.ttsLost++;}fin1();},est+2500);
@@ -1450,7 +1450,16 @@ let token=0;
 //  [script position, outcome, words in the line, % of the line the ears
 //   had caught, words heard, seconds on the line, seconds listening,
 //   Next Word taps, "next word" said, Line taps, "read my line",
-//   "read their line"]
+//   "read their line",
+//   then four waits in seconds, -1 where there was none to time:
+//   line up to the cue voice starting, listening asked to the iPhone's mic
+//   saying it is listening, listening asked to the first thing heard, and
+//   the last change in what was heard to the line ending]
+// The four waits (2026-11-30) are there because the notes could not say
+// where an iPhone's extra seconds went: Harold's 1,790 lines on it ran
+// about a second longer than the PC before each cue and a second and a
+// half longer with the mic open on short lines, and a line that ran long
+// could not be told from the actor stopping to think. Clock readings only.
 // outcome: v passed by voice, q passed after a quiet beat (the last word
 // not heard again), g Got it, n "next line", a arrow on, b arrow back. A line often finished by g or n with a high % is a gate that will
 // not open; with 0% the mic was not hearing; a v with a low % let go early.
@@ -1462,9 +1471,18 @@ const SESS={v:1,id:new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")
 let sLine=null,sSent=0,sAt=0;
 function noteErr(k){SESS.err[k]=(SESS.err[k]||0)+1;}
 function noteLine(l){if(RUN)RUN.lAt=0;sLine={i:l.i,w:norm(l.say).split(" ").filter(w=>w).length,
- t:performance.now(),tj:0,wb:0,nw:0,lb:0,rm:0,rt:0};}
+ t:performance.now(),tj:0,wb:0,nw:0,lb:0,rm:0,rt:0,tv:0,tm:0,tf:0,tw:0,hx:""};}
 function noteListen(){if(sLine&&!sLine.tj)sLine.tj=performance.now();
  if(RUN&&!RUN.lAt)RUN.lAt=performance.now();}
+// the cue's voice began (only before the line is being listened to)
+function noteVoice(){if(sLine&&!sLine.tv&&!sLine.tj)sLine.tv=performance.now();}
+// the iPhone's mic says it is listening, for the first time this line
+function noteMic(){if(sLine&&sLine.tj&&!sLine.tm)sLine.tm=performance.now();}
+// what was heard changed; the words themselves stay on the page
+function noteHeard(text){
+ if(!sLine||!sLine.tj)return;
+ const x=norm(text);if(!x||x===sLine.hx)return;
+ sLine.hx=x;sLine.tw=performance.now();if(!sLine.tf)sLine.tf=sLine.tw;}
 function noteHint(k){if(sLine)sLine[k]++;}
 function noteDone(l,how){
  if(!sLine||!l||sLine.i!==l.i)return;
@@ -1474,8 +1492,10 @@ function noteDone(l,how){
  try{r=Math.round(100*grade(l.say,heard).r);
   h=norm(heard).split(" ").filter(w=>w).length;}catch(_){/**/}
  const sec=x=>Math.round((now-x)/100)/10;
+ const gap=(a,b)=>a&&b?Math.round((b-a)/100)/10:-1;
  if(SESS.lines.length<1500)SESS.lines.push([s.i,how,s.w,r,h,sec(s.t),
-  s.tj?sec(s.tj):-1,s.wb,s.nw,s.lb,s.rm,s.rt]);
+  s.tj?sec(s.tj):-1,s.wb,s.nw,s.lb,s.rm,s.rt,
+  gap(s.t,s.tv),gap(s.tj,s.tm),gap(s.tj,s.tf),gap(s.tw,now)]);
  if(SESS.lines.length-sSent>=25)sendSess(false);
 }
 function sendSess(last){
@@ -2229,6 +2249,7 @@ function heardNow(text){
  if(RUN)RUN.mic=true;
  clearTimeout(greenT);
  heard=kept?kept+" "+text:text;
+ noteHeard(heard);
  const l=DATA.lines[queue[pos]];
  // "next line", as the last two words heard, is Got it said aloud
  // (Chris, 2026-11-06): hands free, and in none of the plays' text. The
@@ -2369,7 +2390,7 @@ function iosEars(SR){
   const id=++n;cur=r;last="";
   ["audiostart","soundstart","speechstart","speechend","soundend","audioend","nomatch"].forEach(ev=>{
    r["on"+ev]=()=>mlog("#"+id+" "+ev);});
-  r.onstart=()=>mlog("#"+id+" listening");
+  r.onstart=()=>{noteMic();mlog("#"+id+" listening");};
   r.onresult=e=>{if(cur!==r||r.old){mlog("#"+id+" result ignored (old)");return;}let t="";
    for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";
    last=t;mlog("#"+id+" heard: "+t.trim());heardNow(carry+t);};
