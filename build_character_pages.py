@@ -1289,13 +1289,42 @@ function ttsSpeak(t,pace,who,done,again){if(!t){done();return;}const u=new Speec
  },4000):0;
  ttsKeep=u;speechSynthesis.speak(u);}
 
+// The line as the book prints it, lighting green word by word (Chris,
+// 2026-11-30: "Yes, as printed"). From the first version the slots showed
+// the bare lowercase words the ears compare, because the mic hears no
+// punctuation; nobody chose that look. Still one slot per SPOKEN word, in
+// the same order, so the ears, Next Word and the hints count exactly what
+// they counted ("head-porter" stays two slots, set side by side). Each slot
+// shows its word with its capitals and punctuation and carries the bare
+// word in data-w, which is what gets compared. A dash or dots standing
+// alone holds no word, so it rides with the word before it. A slot is
+// still blank until it lands or is asked for, punctuation included. If the
+// print and the bare words ever fail to line up, the bare words are shown
+// as they always were.
+function printedSlots(say){
+ const E=norm(say).split(" ").filter(w=>w);
+ const slot=(w,t)=>'<span class="pending" data-w="'+esc(w)+'">'+esc(t)+'</span>';
+ const out=[];let lead="";
+ for(const tk of say.split(" ").filter(x=>x)){
+  const parts=[];let cur="",seen=false,gap=false;
+  for(const ch of tk){
+   const isW=norm(ch)!=="";
+   if(isW&&seen&&gap){parts.push(cur);cur="";gap=false;}
+   if(isW)seen=true;else if(seen)gap=true;
+   cur+=ch;}
+  if(!seen){if(out.length)out[out.length-1].t+=" "+tk;else lead+=tk+" ";continue;}
+  parts.push(cur);
+  parts.forEach((p,q)=>out.push({t:(q?"":lead)+p,w:norm(p),glue:q>0}));
+  lead="";}
+ if(out.length!==E.length||out.some((o,j)=>o.w!==E[j]))
+  return E.map(w=>slot(w,w)).join(" ");
+ return out.map((o,j)=>(j&&!o.glue?" ":"")+slot(o.w,o.t)).join("");
+}
 function show(l,auto){
  const c=l.cue;
  const av=c.speaker&&DATA.avatars&&DATA.avatars[c.speaker]||"";
  const myAv=(DATA.avatars&&DATA.avatars[whoOf(l)])||"";
- const words=norm(l.say).split(" ").filter(w=>w);
- const mine=auto?esc(l.say)
-  :words.map(w=>'<span class="pending">'+esc(w)+'</span>').join(" ");
+ const mine=auto?esc(l.say):printedSlots(l.say);
  // Together lines: every partner's text loads in alongside the line,
  // and the reveal sweeps all of them at the same calm pace once the
  // moment starts (startSim sets the clocks running).
@@ -1395,7 +1424,7 @@ function lightUp(text){
  const l=DATA.lines[queue[pos]];
  const S=soundSets(heardWords(text,l?norm(l.say).split(" ").filter(w=>w):null));
  stage.querySelectorAll("#diff .pending").forEach(s=>{
-  if(wordOk(s.textContent,S))s.classList.add("lit");});
+  if(wordOk(s.dataset.w||s.textContent,S))s.classList.add("lit");});
 }
 const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 
@@ -2168,7 +2197,7 @@ function wordAloud(l){
  const nxt=stage.querySelector("#diff .pending:not(.lit):not(.show)");
  if(!nxt)return;
  nxt.classList.add("show");
- const t=token,w=nxt.textContent;
+ const t=token,w=nxt.dataset.w||nxt.textContent;
  mlog("next word: "+w);noteHint("nw");
  // On a computer the ears are NOT cut for the word (2026-11-12). The
  // browser voice reports a single word finished about a second and a half
