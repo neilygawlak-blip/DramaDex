@@ -1074,8 +1074,13 @@ function soundSets(H){
  // pairs joined let a flagged word match its own two halves.
  const joins=[];
  for(let i=0;i<H.length-1;i++)joins.push(H[i]+H[i+1]);
+ // djoins: a number the recognizer wrote in pieces ("3 47", "6:47",
+ // "1,999"): two or three digit words in a row, run together.
+ const D=H.filter(h=>/^[0-9]+$/.test(h)),djoins=[];
+ for(let i=0;i<D.length-1;i++){djoins.push(D[i]+D[i+1]);
+  if(i<D.length-2)djoins.push(D[i]+D[i+1]+D[i+2]);}
  return {hset:new Set(H),pset:new Set(H.map(pkey).filter(k=>k.length>1)),
-  hlist:H,joins};
+  hlist:H,joins,djoins};
 }
 // Sshhh / Ssshh / Ssssh / Sh: the recognizer never writes the sound
 // down, so the s-and-h word counts as said on any of the words it does
@@ -1146,9 +1151,66 @@ function heardWords(text,E,own){
   for(const x of more){out.push(x);from.push(k);}});
  out.tail=out.filter((_,i)=>from[i]>=H.length-2);
  out.last2=H.slice(-2);
+ // a number that ends a line can take more than two words to say
+ out.ntail=out.filter((_,i)=>from[i]>=H.length-6);
  return out;
 }
-const wordOk=(w,S)=>{w=canon(w);
+// ---- a number printed in the line (2026-11-30) ----
+// A number in the script ("347", "1999", "27", "'06", "15th") only lit when
+// the recognizer wrote those exact digits. Said another natural way, or
+// written in pieces, it stayed dark: the sweep above gives a HEARD "347"
+// its words, but nothing gave a PRINTED "347" the other ways of saying it,
+// and "3 47" could not be run together because joined words need four
+// letters. Chris, 2026-11-30: "numbers are horrible ... 347, 27, 1999, 647,
+// all hard to be accepted", and they pass "eventually just sometimes i have
+// to say them out of order or say them a certain amount of syllables". His
+// iPhone notes agreed: the line that is only 647 took 6.8 s with the mic
+// open against 3.4 s for other one-word lines, the line holding 347 took
+// 14.5 s against 7.0, the one with 1999 and 27 took 8.4 against 4.6.
+// So a printed number is said when the heard words hold its digits, whole
+// or in pieces, or every word of one way of saying it:
+//   347   three hundred (and) forty seven / three forty seven / three four seven
+//   1999  nineteen ninety nine / one thousand nine hundred (and) ninety nine
+//   2006  two thousand (and) six / twenty oh six
+//   '06   oh six / six        15th  fifteenth / 15
+// Something like 5oz or 900abh is not a plain number and is judged as any
+// other word (numOk gives null).
+function numForms(d){
+ const n=+d,F=[],digs=z=>d.split("").map(c=>c==="0"?z:N1[+c]);
+ const plain=k=>numWords(k).filter(x=>x!=="and");
+ if(d.length>1&&d[0]==="0"){F.push(digs("oh"),digs("zero"));if(n)F.push(plain(n));return F;}
+ F.push(plain(n));
+ if(n<100)return F;
+ const r=n%100,h=n/100|0;
+ if(n<1000){if(r)F.push([N1[h]].concat(r<10?["oh",N1[r]]:under100(r)));}
+ else{
+  F.push([N1[n/1000|0],"thousand"].concat(n%1000?plain(n%1000):[]));
+  F.push(under100(h).concat(r?(r<10?["oh"]:[]).concat(under100(r)):["hundred"]));}
+ F.push(digs("oh"),digs("zero"));
+ return F;
+}
+function numOk(d,S){
+ const o=/^([0-9]{1,4})(st|nd|rd|th)$/.exec(d);
+ if(!o&&!/^[0-9]{1,4}$/.test(d))return null;
+ const dg=o?o[1]:d;
+ if(S.hset.has(d)||S.hset.has(dg)||S.hset.has(String(+dg))||S.djoins.includes(dg))return true;
+ const F=o?[(spoken(d)||[]).slice(1).filter(x=>x!=="and")]:numForms(dg);
+ // The words of one way, IN ORDER among the heard words (others may come
+ // between). In any order, "746" lit 647: its own words hold six, forty
+ // and seven.
+ const same=(x,h)=>{const c=canon(x),k=pkey(c);return c===h||(c.length>2&&k.length>1&&k===pkey(h));};
+ return F.some(f=>{if(!f.length)return false;let p=0;
+  for(const x of f){while(p<S.hlist.length&&!same(x,S.hlist[p]))p++;
+   if(p>=S.hlist.length)return false;p++;}
+  return true;});
+}
+const wordOk=(w,S)=>{
+ // A number first (canon would read the apostrophe of '06 as a dropped
+ // h). One that is not said any of its ways is still judged below as any
+ // other word, so the line heard exactly as printed lights as it did.
+ const nd=w.replace(/'/g,"");
+ if(/^[0-9]/.test(nd)&&numOk(nd,S))return true;
+ w=canon(w);
  // A quote mark standing alone ("...in seven years ...'") is no word:
  // nobody can say it, so it is never waited for (2026-11-14; three lines
  // ended on one and could not pass by voice).
@@ -1991,6 +2053,11 @@ function doneEnough(l){
  // A flagged final word may also arrive split in two ("to varish").
  if(!endsRight&&LOOSE.has(last)&&last2.length===2)
   endsRight=lev(last2.join(""),last)<=tol;
+ // A number that ends the line (2026-11-30): said any of its ways, among
+ // the last few words heard (see numForms).
+ const lastRaw=E[E.length-1];
+ if(!endsRight&&/^[0-9]/.test(lastRaw.replace(/'/g,"")))
+  endsRight=wordOk(lastRaw,soundSets(H.ntail||[]));
  if(!endsRight)return false;
  // A repeated word must not end the line early: "WE will get it ...
  // what is it?" says "it" at word four. The ending only counts once
