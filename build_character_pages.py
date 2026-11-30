@@ -1266,16 +1266,7 @@ function ttsSpeak(t,pace,who,done,again){if(!t){done();return;}const u=new Speec
  let fin=false,began=false;const gen=ttsGen,online=!!v&&v.localService===false;
  const fin1=()=>{if(!fin){fin=true;clearTimeout(guard);clearTimeout(late);done();}};
  u.onstart=()=>{began=true;if(online)netFails=0;noteVoice();mlog("cue voice started");};
- // #early (iosEars): this is the cue before a line, and the mic is to be
- // asked for while its last words are still being said. The voice's own
- // word marks say how many words are left; with no marks, nothing is asked
- // early and the log says so.
- let marks=-1;
- if(earlyTok&&earlyTok===token&&rec&&rec.early){const tk=earlyTok;earlyTok=0;marks=0;
-  u.onboundary=e=>{if(e.name&&e.name!=="word")return;
-   if(!marks++)mlog("cue word marks arrive");
-   if(tk===token&&t.slice(e.charIndex).split(" ").filter(x=>x).length<=rec.earlyWords)rec.early();};}
- u.onend=()=>{ttsEnd=performance.now();mlog("cue voice ended"+(marks===0?", no word marks: mic not asked early":""));fin1();};u.onerror=fin1;
+ u.onend=()=>{ttsEnd=performance.now();mlog("cue voice ended");fin1();};u.onerror=fin1;
  const est=1200+t.split(" ").length*430/u.rate;
  const guard=setTimeout(()=>{if(!fin){mlog("cue voice never reported its end");SESS.ttsLost++;}fin1();},est+2500);
  // Chrome's and Edge's best voices are made online. When the browser
@@ -1842,8 +1833,7 @@ function step(){
   show(l,false);
   const wait=playSfx(l.cue.sfx);
   setTimeout(()=>{if(t!==token||!running||paused)return;
-   earlyTok=rec&&rec.earlyWords?t:0;
-   speak(cueSaid(l.cue.say,l.cue.sfx),l.cue.pace,l.cue.speaker,()=>{earlyTok=0;if(t!==token||!running||paused)return;
+   speak(cueSaid(l.cue.say,l.cue.sfx),l.cue.pace,l.cue.speaker,()=>{if(t!==token||!running||paused)return;
     judging=true;noteListen();if(rec&&rec.listen)rec.listen();
     if(rec)simArmed=!!(l.sim&&l.sim.length);else startSim(l);
     my.textContent=rec?"":"No mic here: say it out loud anyway, then \\u25B6";},l.cue.l);},wait);
@@ -2332,7 +2322,7 @@ const IOSMIC=IOS||/iosmic/.test(location.hash);
 const MLOGSHOW=/miclog/.test(location.hash);
 const MICLOG=MLOGSHOW||!!TEST;
 const knob=(k,d)=>{const m=new RegExp("[#&-]"+k+"=([0-9.]+)").exec(location.hash);return m?+m[1]:d;};
-let ttsEnd=0,IOSEARS=null,mlogT=0,primeKeep=null,ttsKeep=null,earlyTok=0;
+let ttsEnd=0,IOSEARS=null,mlogT=0,primeKeep=null,ttsKeep=null;
 const MLOG=[],MLOGID=(TEST?"t-"+TEST.id+"-":"")+new Date().toISOString().replace(/[:.]/g,"-");
 function sendLog(){
  return fetch("/api/miclog?id="+MLOGID,{method:"POST",body:MLOG.join(String.fromCharCode(10))})
@@ -2389,39 +2379,33 @@ function dropMic(){
 function iosEars(SR){
  const B=!/[#&-]a(&|-|$)/.test(location.hash);
  const CAP=knob("cap",1500),PV=knob("pv",0),CUT=knob("cut",3000);
- // #early=N: a TEST knob, off without it (2026-11-30). His session notes
- // put the iPhone's whole delay at the start of a line: the mic reported
- // itself listening about a second after the cue ended on 161 of 176
- // lines, nothing was ever heard before 1.7 s, and a line then ended the
- // instant its last word arrived. He had said the same from the other
- // side: short lines "almost always have to be delayed" on the iPhone.
- // The page already asks for the mic the moment the cue ends, so the only
- // second left to win is the phone's own start-up. With the knob the mic
- // is asked for while the cue still has N words to say, so that it comes
- // up about as the voice stops. Whether iOS 27 then goes deaf, as it does
- // when a mic is open under a whole cue, is exactly what the test link is
- // for. What such a listen hears before the line begins is the cue's own
- // tail and is dropped.
- const EARLY=knob("early",0);
+ // TRIED AND TAKEN OUT, 2026-11-30: asking for the mic while the cue still
+ // has two words to say (commit c04540b, reverted). His session notes put
+ // the iPhone's whole delay at the start of a line, about a second from
+ // the cue's end to the mic listening, and nothing at its end. On his
+ // iPhone (iOS 27.2) the test went: line 1, the mic came up 0.07 s after
+ // the voice ended and the first word was still not heard until 1.9 s
+ // after the cue, the same as without it, because the mic's sound only
+ // began a second later ("audiostart"); line 2, the mic came up while the
+ // voice was still speaking, the voice never reported its end, and from
+ // line 3 on the page's voice did not speak at all ("it stopped reading
+ // cue lines"). So that second is the phone changing over from speaking
+ // to listening. It cannot be won by asking sooner, and a mic that comes
+ // up under the voice kills the voice. Do not try this again.
  let cur=null,carry="",last="",waiting=false,cutT=0,settleCb=null,settleT=0,n=0;
  const live=()=>running&&!paused&&judging&&rec;
  const settled=why=>{clearTimeout(settleT);const cb=settleCb;settleCb=null;
   if(cb){mlog("next cue goes ("+why+")");cb();}};
- function open(why,pre){
+ function open(why){
   waiting=false;
-  if(cur||(!pre&&!live()))return;
+  if(cur||!live())return;
   const r=new SR();r.continuous=B;r.interimResults=true;r.lang="en-US";
   const id=++n;cur=r;last="";
-  if(pre){r.early=token;r.seen=0;}
   ["audiostart","soundstart","speechstart","speechend","soundend","audioend","nomatch"].forEach(ev=>{
    r["on"+ev]=()=>mlog("#"+id+" "+ev);});
-  r.onstart=()=>{r.on=true;noteMic();mlog("#"+id+" listening");};
+  r.onstart=()=>{noteMic();mlog("#"+id+" listening");};
   r.onresult=e=>{if(cur!==r||r.old){mlog("#"+id+" result ignored (old)");return;}let t="";
    for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";
-   // #early: before the line begins this is the cue's own voice
-   if(r.early&&!r.lineOn){r.seen=t.trim()?t.trim().split(/ +/).length:0;
-    mlog("#"+id+" heard before the line began: "+r.seen+" words");return;}
-   if(r.pre)t=t.trim().split(/ +/).slice(r.pre).join(" ")+" ";
    last=t;mlog("#"+id+" heard: "+t.trim());heardNow(carry+t);};
   r.onerror=e=>{mlog("#"+id+" error: "+e.error);if(e.error!=="aborted")noteErr(e.error);
    if(e.error==="not-allowed"||e.error==="service-not-allowed"){rec=null;
@@ -2450,14 +2434,7 @@ function iosEars(SR){
  }
  return {
   // a line starts being judged
-  listen(){
-   // #early: the listen asked for under this line's own cue is the line's
-   if(cur&&cur.early===token&&!cur.old&&!cur.lineOn){
-    cur.lineOn=true;cur.pre=cur.seen||0;carry="";last="";
-    mlog("early listen kept for the line, "+(cur.on?"already listening":"not listening yet")
-     +", "+cur.pre+" words of the cue dropped");
-    if(cur.on)noteMic();return;}
-   carry="";last="";
+  listen(){carry="";last="";
    if(!cur){prime("for a line");return;}
    mlog("old listen still open when the line began");
    cur.old=true;clearTimeout(cutT);
@@ -2475,10 +2452,6 @@ function iosEars(SR){
    if(B){settled("never waits");return;}
    settleT=setTimeout(()=>settled("capped at "+CAP+"ms, listen still open"),CAP);},
   start(){},stop(){if(cur)cur.old=true;},
-  // #early: the cue has earlyWords or fewer left to say
-  earlyWords:EARLY,
-  early(){if(!EARLY||cur||waiting||!running||paused)return;
-   open("early, while the cue is still speaking",true);},
  };
 }
 function initMic(){

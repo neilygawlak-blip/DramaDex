@@ -76,21 +76,5 @@
    "Any time a line will not pass, tap Mark this moment before you move on.",
    "At the end, tap It worked if lines 1 and 3 both passed by voice, or It went wrong if either did not."
   ]
- },
-
- "earlymic": {
-  "page": "CD_HAROLD",
-  "title": "Mic asked for before the cue ends",
-  "device": "iPhone, the way you normally practise",
-  "mode": "drill",
-  "knobs": "-early=2",
-  "lines": [459, 789, 861, 958, 993, 1138, 1159, 1163, 1211, 1284, 1301, 1329],
-  "steps": [
-   "Press Start. There are 12 short lines, each after a spoken cue.",
-   "Say each line the moment the cue ends. Do not wait or slow down for the mic: that is what is being tested.",
-   "If a line does not pass, say it once more. If it still does not, tap Mark this moment, then Got it.",
-   "Listen to the cues: if the last word or two of a cue sounds cut off or quieter, write that in the box at the end.",
-   "At the end, tap It worked if most lines passed the first time you said them, or It went wrong if the mic seemed deaf or worse than normal."
-  ]
  }
 }
