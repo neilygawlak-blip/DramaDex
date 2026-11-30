@@ -825,6 +825,12 @@ TEMPLATE = """<!DOCTYPE html>
  #diff span.pending{color:transparent;border-bottom:1px dotted #3a4a75}
  #diff span.pending.lit{color:#7fe0a7;border-bottom:none}
  #diff span.pending.show{color:#8d97b8}
+ /* mic-ready dot: hollow while the mic cannot hear yet, green once it can */
+ #micdot{display:inline-block;width:.6em;height:.6em;border-radius:50%;
+  border:1.5px solid #4a5a88;margin:0 .35em 0 .1em;vertical-align:.05em;
+  box-sizing:border-box;transition:background .08s,box-shadow .08s}
+ #micdot.on{background:#7fe0a7;border-color:#7fe0a7;box-shadow:0 0 7px #7fe0a7}
+ body.nomicdot #micdot{display:none}
  #hints{margin-top:.6rem}
  #hints button{font-size:.85rem;padding:.3rem .7rem;color:#9aa4c0}
  #ctxbtn{position:fixed;bottom:1.7rem;right:5.1rem;font-size:.75rem;
@@ -902,7 +908,10 @@ just speak when it's your turn.</div>
  </select>
  <select id="startat" title="where in this set to start"></select>
  <label id="voxwrap" style="display:none;font-size:.85rem;color:#9aa4c0">
-  <input type="checkbox" id="voxchk" checked> &#127908; Real voices</label>
+  <input type="checkbox" id="voxchk"> &#127908; Real voices</label>
+ <label id="micwrap" style="font-size:.85rem;color:#9aa4c0;white-space:nowrap"
+  title="a dot beside your line turns green the moment the mic can hear you">
+  <input type="checkbox" id="micchk" checked> Mic-ready dot</label>
  <button class="primary" id="startbtn">&#127821; Start</button>
  <button id="darkbtn" title="black screen to save battery; double tap to bring it back">&#128267; Dark screen</button>
  <span style="white-space:nowrap"><button id="prevbtn" style="display:none"
@@ -967,12 +976,35 @@ const voxchk=document.getElementById("voxchk");
 fetch("voices/manifest.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(m=>{
  if(!m)return;
  for(const[c,ids]of Object.entries(m))ids.forEach(id=>VOX.add(c+"/"+id));
- // Off unless the actor turned it on: drills stay echo-clean by
- // default, real voices are the opt-in treat.
- if(VOX.size){document.getElementById("voxwrap").style.display="";
-  voxchk.checked=localStorage.getItem("vox")==="on";}
+ // PARKED (Chris, 2026-11-30: "remove the use real voices visiblity ...
+ // we parked that awhile ago ... dont let them check the box"). The box
+ // stays hidden and unticked whatever was remembered, so no clip plays and
+ // every cue is the browser voice. That also keeps an iPhone clear of the
+ // one clash the clips had with its ears: a clip does not set the clock the
+ // ears go by (ttsEnd), so a line after one opened on a silent phrase.
+ // To bring it back, show #voxwrap here and read "vox" from localStorage.
+ voxchk.checked=false;
 }).catch(()=>{});
 voxchk.onchange=()=>localStorage.setItem("vox",voxchk.checked?"on":"off");
+// ---- mic-ready dot (Chris, 2026-11-30: "build the mic-ready signal make
+// it toggleable") ----
+// His notes and a test on his iPhone put an iPhone line's whole delay at
+// its start: about a second from the cue's end to the mic's sound
+// beginning, which is the phone changing over from speaking to listening
+// and cannot be asked for sooner (see the note in iosEars). A short line
+// said in that second is not heard and has to be said again. So a dot
+// beside the line turns green the moment the mic can really hear: on an
+// iPhone when the listen's sound begins, on a computer while the mic is
+// open. The box beside Start turns it off, and is remembered.
+const micchk=document.getElementById("micchk");
+let micLive=false;
+try{micchk.checked=localStorage.getItem("micdot")!=="off";}catch(_){/**/}
+const micSet=()=>document.body.classList.toggle("nomicdot",!micchk.checked);
+micchk.onchange=()=>{try{localStorage.setItem("micdot",micchk.checked?"on":"off");}catch(_){/**/}micSet();};
+micSet();
+function micMark(){const d=document.getElementById("micdot");
+ if(d)d.classList.toggle("on",!!(judging&&micLive&&rec&&running&&!paused));}
+setInterval(micMark,200);
 // Several clips can play at once (together lines), so live audio is a
 // set. Everything that silences the browser voice must also silence
 // every playing clip, or "paused" keeps talking in someone's real voice.
@@ -1402,7 +1434,9 @@ function show(l,auto){
   (c.speaker?'<span class="cuename">'+av+" "+c.speaker+'.</span> ':"")+esc(c.say)+
   '<button id="ctxbtn">Full Script</button></div>'+
   '<div id="ctx"></div>'+
-  '<div class="mine"><span class="cuename">'+myAv+" "+whoOf(l)+'.</span> <span id="diff">'+mine+'</span>'+
+  '<div class="mine"><span class="cuename">'+myAv+" "+whoOf(l)+'.</span> '+
+  (auto?"":'<span id="micdot" title="green: the mic can hear you"></span>')+
+  '<span id="diff">'+mine+'</span>'+
   (l.sim?'<span class="simchip">\\u{1F5E3} Speak along with them</span>':"")+'</div>'+
   simRows+
   '<div id="verdict"></div>'+
@@ -1535,7 +1569,7 @@ function noteErr(k){SESS.err[k]=(SESS.err[k]||0)+1;}
 function noteLine(l){if(RUN)RUN.lAt=0;sLine={i:l.i,w:norm(l.say).split(" ").filter(w=>w).length,
  t:performance.now(),tj:0,wb:0,nw:0,lb:0,rm:0,rt:0,tv:0,tm:0,tf:0,tw:0,hx:""};}
 function noteListen(){if(sLine&&!sLine.tj)sLine.tj=performance.now();
- if(RUN&&!RUN.lAt)RUN.lAt=performance.now();}
+ if(RUN&&!RUN.lAt)RUN.lAt=performance.now();micMark();}
 // the cue's voice began (only before the line is being listened to)
 function noteVoice(){if(sLine&&!sLine.tv&&!sLine.tj)sLine.tv=performance.now();}
 // the iPhone's mic says it is listening, for the first time this line
@@ -1565,6 +1599,7 @@ function sendSess(last){
  const now=Date.now();if(!last&&now-sAt<5000)return;
  sAt=now;sSent=SESS.lines.length;
  SESS.secs=Math.round(performance.now()/1000);
+ SESS.dot=micchk.checked?1:0;
  SESS.open=sLine?[sLine.i,Math.round((performance.now()-sLine.t)/100)/10]:null;
  const body=JSON.stringify(SESS),url="/api/session?id="+SESS.id;
  try{if(last&&navigator.sendBeacon&&navigator.sendBeacon(url,body))return;
@@ -2468,9 +2503,13 @@ function iosEars(SR){
   if(cur||!live())return;
   const r=new SR();r.continuous=B;r.interimResults=true;r.lang="en-US";
   const id=++n;cur=r;last="";
+  // mic-ready dot: this listen's sound has begun (or, should the phone
+  // never say so, a second and a half after it said it was listening)
+  const liveNow=()=>{if(cur===r&&!r.old&&!micLive){micLive=true;micMark();}};
+  micLive=false;micMark();
   ["audiostart","soundstart","speechstart","speechend","soundend","audioend","nomatch"].forEach(ev=>{
-   r["on"+ev]=()=>mlog("#"+id+" "+ev);});
-  r.onstart=()=>{noteMic();mlog("#"+id+" listening");};
+   r["on"+ev]=()=>{mlog("#"+id+" "+ev);if(ev==="audiostart")liveNow();};});
+  r.onstart=()=>{noteMic();mlog("#"+id+" listening");setTimeout(liveNow,1500);};
   r.onresult=e=>{if(cur!==r||r.old){mlog("#"+id+" result ignored (old)");return;}let t="";
    for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";
    last=t;mlog("#"+id+" heard: "+t.trim());heardNow(carry+t);};
@@ -2478,7 +2517,7 @@ function iosEars(SR){
    if(e.error==="not-allowed"||e.error==="service-not-allowed"){rec=null;
     if(judging)my.textContent="No mic here: say it out loud anyway, then "+String.fromCharCode(9654);}};
   r.onend=()=>{mlog("#"+id+(r.old?" ended (old)":" ended"));
-   if(cur!==r)return;cur=null;clearTimeout(cutT);
+   if(cur!==r)return;cur=null;clearTimeout(cutT);micLive=false;micMark();
    if(!r.old)carry+=last;last="";
    settled("listen ended");
    if(live())prime("after an ending");};
@@ -2538,8 +2577,8 @@ function initMic(){
    const w=t.trim().split(" ");mlog("pc heard "+w.length+" words, last: "+w.slice(-3).join(" "));}
   heardNow(t);};
  rec.onstart=()=>mlog("pc listening");
- rec.onaudiostart=()=>{mlog("pc mic open");holdMic();};
- rec.onaudioend=()=>mlog("pc mic closed");
+ rec.onaudiostart=()=>{mlog("pc mic open");holdMic();micLive=true;micMark();};
+ rec.onaudioend=()=>{mlog("pc mic closed");micLive=false;micMark();};
  rec.onerror=e=>{mlog("pc error: "+e.error);if(e.error!=="aborted")noteErr(e.error);
   if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){
   if(rec){rec.onend=null;try{rec.abort();}catch(_){/**/}}rec=null;
@@ -2714,8 +2753,10 @@ const voxchk=document.getElementById("voxchk");
 fetch("voices/manifest.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(m=>{
  if(!m)return;
  for(const[c,ids]of Object.entries(m))ids.forEach(id=>VOX.add(c+"/"+id));
- if(VOX.size){document.getElementById("voxwrap").style.display="";
-  voxchk.checked=localStorage.getItem("vox")==="on";}
+ // PARKED with the practice pages' box (Chris, 2026-11-30): hidden and
+ // unticked, so the read-through is all browser voice. To bring it back,
+ // show #voxwrap here and read "vox" from localStorage.
+ voxchk.checked=false;
 }).catch(()=>{});
 voxchk.onchange=()=>localStorage.setItem("vox",voxchk.checked?"on":"off");
 // Listener-chosen speed. Applies to robot voices, real clips (pitch
