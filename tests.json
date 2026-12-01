@@ -76,5 +76,23 @@
    "Any time a line will not pass, tap Mark this moment before you move on.",
    "At the end, tap It worked if lines 1 and 3 both passed by voice, or It went wrong if either did not."
   ]
+ },
+
+ "nextlineios": {
+  "page": "CD_HAROLD",
+  "title": "Saying \"next line\", and the number lines",
+  "device": "iPhone, the way you normally practise",
+  "mode": "drill",
+  "knobs": "",
+  "lines": [1217, 1275, 1331, 889, 446, 454, 522, 524, 799, 835],
+  "steps": [
+   "Press Start. There are 10 lines.",
+   "Lines 1 to 4 have a number in them. Say each as you normally would.",
+   "Lines 5 and 6: do not say the line. Say \"next line\" the moment the cue ends, without waiting for the dot.",
+   "Lines 7 and 8: do not say the line. Wait for the green dot, then say \"next line\" once.",
+   "Lines 9 and 10: say the first few words, stop for a slow count of five, then say \"next line\".",
+   "Each time \"next line\" does not move it on within a count of three, tap Mark this moment, then say it again. If it still will not move, tap Got it.",
+   "At the end, tap It worked if every \"next line\" moved on the first time, or It went wrong if any did not."
+  ]
  }
 }
