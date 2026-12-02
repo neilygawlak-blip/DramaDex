@@ -831,6 +831,13 @@ TEMPLATE = """<!DOCTYPE html>
   box-sizing:border-box;transition:background .08s,box-shadow .08s}
  #micdot.on{background:#7fe0a7;border-color:#7fe0a7;box-shadow:0 0 7px #7fe0a7}
  body.nomicdot #micdot{display:none}
+ /* tidy running view: the setup boxes fold into one button while a run is on */
+ #setupbtn{display:none;font-size:.85rem;color:#9aa4c0;border-radius:999px;
+  padding:.35rem .85rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;vertical-align:middle}
+ body.runon #setupbtn{display:inline-block}
+ body.tidy #scope,body.tidy #mode,body.tidy #startat,body.tidy #micwrap,
+ body.tidy #intro{display:none}
  #hints{margin-top:.6rem}
  #hints button{font-size:.85rem;padding:.3rem .7rem;color:#9aa4c0}
  #ctxbtn{position:fixed;bottom:1.7rem;right:5.1rem;font-size:.75rem;
@@ -895,9 +902,10 @@ TEMPLATE = """<!DOCTYPE html>
  #dark.hint #darkhint{opacity:1}
 </style></head><body>
 <h1>__AVATAR__ __NAME__ <span class="muted">— __PLAY____YEARTAG__</span></h1>
-<div class="muted">__COUNT__ lines. Pick a scene, press the pineapple, and
+<div class="muted" id="intro">__COUNT__ lines. Pick a scene, press the pineapple, and
 just speak when it's your turn.</div>
 <div id="controls">
+ <button id="setupbtn" title="change the scene, the mode or where to start"></button>
  <select id="scope"></select>
  <select id="mode">
   <option value="scene">Full Scene (waits for you)</option>
@@ -2143,6 +2151,46 @@ function doneEnough(l){
  return true;
 }
 
+// ---- tidy running view (Chris, 2026-12-02) ----
+// "after we hit start all of those boxes go away visually and are replaced
+// with a button that lets us choose a new place to start or category ...
+// alleviate some clutter ... but still have the options to change their
+// setup on the fly". While a run is on, the scene, mode and start-at boxes,
+// the mic-dot box and the line of help above them fold into one button
+// that names what is running. Tapping it brings the boxes back over the
+// run, tapping it again puts them away. Picking a new start line goes
+// there and folds again; picking a new scene or mode halts the run as it
+// always did, which brings every box back with Start. A test link has
+// chosen its own setup, so it is left as it was.
+const setupbtn=document.getElementById("setupbtn");
+let setupOpen=false;
+function tidy(){
+ const on=running&&!TEST,B=document.body;
+ B.classList.toggle("runon",on);B.classList.toggle("tidy",on&&!setupOpen);
+ if(!on)return;
+ const pick=s=>{const o=s.options[s.selectedIndex];
+  return o?o.textContent.replace(/\\s*\\([^)]*\\)\\s*$/,""):"";};
+ setupbtn.textContent=setupOpen?"\\u25B4 Hide these"
+  :pick(scope)+" \\u00b7 "+pick(mode)+" \\u00b7 Change \\u25BE";
+}
+setupbtn.onclick=()=>{setupOpen=!setupOpen;tidy();};
+// ---- the silent switch, on an iPhone (a try, behind a test link) ----
+// With the switch on the side set to silent, an iPhone plays nothing from
+// a web page's voice. Safari lets a page say what kind of sound it makes
+// (navigator.audioSession.type); "playback" is the kind the switch does not
+// silence for music and video. Whether that holds for the page's speaking
+// voice, and whether the mic still opens after it, is not known, so it is
+// only set when the address asks: -asplay for "playback", -asrec for
+// "play-and-record". Nothing changes for anyone without the knob.
+const ASK=/[#&-]as(play|rec)/.exec(location.hash);
+function soundKind(){
+ if(!ASK)return;
+ const A=navigator.audioSession,want=ASK[1]==="play"?"playback":"play-and-record";
+ if(!A){mlog("sound kind: this browser has no audioSession");return;}
+ try{const was=A.type;A.type=want;mlog("sound kind: "+was+" -> "+A.type+" (asked "+want+"), state "+A.state);
+  A.onstatechange=()=>mlog("sound kind state: "+A.state+", type "+A.type);}
+ catch(x){mlog("sound kind failed: "+x.name);}
+}
 function start(q,at){
  queue=q||currentSet();if(!queue.length){my.textContent="Nothing in that run.";return;}
  // Quiz challenge: same drill, but the cue lines come at you in a
@@ -2156,8 +2204,10 @@ function start(q,at){
  pausebtn.textContent="\\u23F8";pausebtn.title="pause";
  startbtn.style.display="none";pausebtn.style.display="";
  prevbtn.style.display="";nextbtn.style.display="";
+ setupOpen=false;tidy();
  // Phones only let audio begin inside a real tap: wake the effects
  // engine and the speech engine here, while this IS a real tap.
+ soundKind();
  if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
  if(AC.state==="suspended")AC.resume();
  loadChime();loadBeat();
@@ -2167,7 +2217,7 @@ function start(q,at){
  lockWake();if(mode.value!=="mine")initMic();step();
 }
 function stop(){running=false;sendSess(true);unlockWake();startbtn.style.display="";pausebtn.style.display="none";
- prevbtn.style.display="none";nextbtn.style.display="none";
+ prevbtn.style.display="none";nextbtn.style.display="none";tidy();
  if(rec){rec.onend=null;rec.stop();rec=null;}
  dropMic();}
 // The recognizer keeps the whole session's transcript until it is
