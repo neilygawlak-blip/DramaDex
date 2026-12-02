@@ -2174,23 +2174,21 @@ function tidy(){
   :pick(scope)+" \\u00b7 "+pick(mode)+" \\u00b7 Change \\u25BE";
 }
 setupbtn.onclick=()=>{setupOpen=!setupOpen;tidy();};
-// ---- the silent switch, on an iPhone (a try, behind a test link) ----
+// ---- the silent switch, on an iPhone: TRIED AND TAKEN OUT, 2026-12-02 ----
 // With the switch on the side set to silent, an iPhone plays nothing from
-// a web page's voice. Safari lets a page say what kind of sound it makes
-// (navigator.audioSession.type); "playback" is the kind the switch does not
-// silence for music and video. Whether that holds for the page's speaking
-// voice, and whether the mic still opens after it, is not known, so it is
-// only set when the address asks: -asplay for "playback", -asrec for
-// "play-and-record". Nothing changes for anyone without the knob.
-const ASK=/[#&-]as(play|rec)/.exec(location.hash);
-function soundKind(){
- if(!ASK)return;
- const A=navigator.audioSession,want=ASK[1]==="play"?"playback":"play-and-record";
- if(!A){mlog("sound kind: this browser has no audioSession");return;}
- try{const was=A.type;A.type=want;mlog("sound kind: "+was+" -> "+A.type+" (asked "+want+"), state "+A.state);
-  A.onstatechange=()=>mlog("sound kind state: "+A.state+", type "+A.type);}
- catch(x){mlog("sound kind failed: "+x.name);}
-}
+// the page's speaking voice. Safari lets a page say what kind of sound it
+// makes (navigator.audioSession.type), and "playback" is the kind the
+// switch does not silence for music and video. Both kinds were tried on his
+// iPhone (iOS 27.2) behind test links, set inside the Start tap:
+//  "playback" (miclog/t-silentplay-2026-12-02T17-03-23): the phone took the
+//   setting and the voice reported starting and ending as normal, but he
+//   heard no cue, and the mic opened and wrote nothing for 25-30 s a line.
+//  "play-and-record" (miclog/t-silentrec-2026-12-02T17-04-47): he heard no
+//   cue, and the voice never reported its end on line 1.
+// So the setting does not reach the speaking voice, and it harms the ears.
+// Do not try this again. Only a sound FILE played by the page is let past
+// the switch, which would mean every cue as a recorded clip (the parked
+// Real voices).
 function start(q,at){
  queue=q||currentSet();if(!queue.length){my.textContent="Nothing in that run.";return;}
  // Quiz challenge: same drill, but the cue lines come at you in a
@@ -2207,7 +2205,6 @@ function start(q,at){
  setupOpen=false;tidy();
  // Phones only let audio begin inside a real tap: wake the effects
  // engine and the speech engine here, while this IS a real tap.
- soundKind();
  if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
  if(AC.state==="suspended")AC.resume();
  loadChime();loadBeat();

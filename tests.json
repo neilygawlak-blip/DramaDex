@@ -94,37 +94,5 @@
    "Each time \"next line\" does not move it on within a count of three, tap Mark this moment, then say it again. If it still will not move, tap Got it.",
    "At the end, tap It worked if every \"next line\" moved on the first time, or It went wrong if any did not."
   ]
- },
-
- "silentplay": {
-  "page": "CD_HAROLD",
-  "title": "Silent switch on, first way",
-  "device": "iPhone, no AirPods, the switch on its side set to silent",
-  "mode": "drill",
-  "knobs": "-asplay",
-  "lines": [900, 902, 908, 912],
-  "steps": [
-   "Set the switch on the side of the iPhone to silent, then press Start.",
-   "There are 4 lines. Say each one as you normally would.",
-   "Each time you cannot hear the cue voice, tap Mark this moment.",
-   "If the voice is quieter than normal, or comes from the small speaker you hold to your ear, write that in the box.",
-   "At the end, tap It worked if you heard every cue and the mic heard you, or It went wrong if not."
-  ]
- },
-
- "silentrec": {
-  "page": "CD_HAROLD",
-  "title": "Silent switch on, second way",
-  "device": "iPhone, no AirPods, the switch on its side set to silent",
-  "mode": "drill",
-  "knobs": "-asrec",
-  "lines": [900, 902, 908, 912],
-  "steps": [
-   "Do this one after the first way, in a freshly opened tab. Set the switch on the side of the iPhone to silent, then press Start.",
-   "There are 4 lines. Say each one as you normally would.",
-   "Each time you cannot hear the cue voice, tap Mark this moment.",
-   "If the voice is quieter than normal, or comes from the small speaker you hold to your ear, write that in the box.",
-   "At the end, tap It worked if you heard every cue and the mic heard you, or It went wrong if not."
-  ]
  }
 }
