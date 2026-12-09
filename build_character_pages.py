@@ -837,7 +837,20 @@ TEMPLATE = """<!DOCTYPE html>
   white-space:nowrap;vertical-align:middle}
  body.runon #setupbtn{display:inline-block}
  body.tidy #scope,body.tidy #mode,body.tidy #startat,body.tidy #micwrap,
- body.tidy #intro{display:none}
+ body.runon #intro{display:none}
+ /* the menu under the page and line number: while a run is on, every button
+    that is not for the line itself is gathered here, behind one small button */
+ #menurow,#menupanel{display:none}
+ body.runon #menurow{display:flex;align-items:center;gap:.35rem;margin-top:.55rem}
+ #menurow button{margin:0;font-size:.8rem;padding:.3rem .7rem;color:#9aa4c0}
+ #menubtn{border-radius:999px}
+ body.runon.menuopen #menupanel{display:flex;flex-wrap:wrap;align-items:center;
+  gap:.4rem;margin-top:.45rem;padding:.55rem;border:1px solid #2b3a5e;
+  border-radius:10px;background:#0d1526}
+ #menupanel>a,#menupanel>button,#menupanel>select,#menupanel>label{
+  position:static;margin:0;font-size:.82rem;box-shadow:none;max-width:100%}
+ #menupanel>a,#menupanel>button{padding:.35rem .8rem;border-radius:999px;color:#9aa4c0}
+ body.runon #ctxbtn{display:none}
  #hints{margin-top:.6rem}
  #hints button{font-size:.85rem;padding:.3rem .7rem;color:#9aa4c0}
  #ctxbtn{position:fixed;bottom:1.7rem;right:5.1rem;font-size:.75rem;
@@ -930,6 +943,8 @@ just speak when it's your turn.</div>
 <div id="mystate"></div>
 <div id="stage"></div>
 <div id="where"></div>
+<div id="menurow"><button id="menubtn" title="the other buttons">&#9776; Menu</button></div>
+<div id="menupanel"><button id="fsbtn">Full Script</button></div>
 <div id="nailfx"></div>
 <a id="backbtn" href="__HOME__">&#8592; Back to Cast List</a>
 <a id="reportbtn" href="#">&#9888; Tell Neil it broke</a>
@@ -2162,11 +2177,45 @@ function doneEnough(l){
 // there and folds again; picking a new scene or mode halts the run as it
 // always did, which brings every box back with Start. A test link has
 // chosen its own setup, so it is left as it was.
+//
+// The menu (2026-12-09, his ask: "condense all the buttons to a small
+// (possibly expandable) menu ... gather all the buttons and throw them
+// under the place where we put the page number, line number"). While a run
+// is on, the top of the page holds nothing but the title: the arrows sit
+// under the page and line number beside one small Menu button, and behind
+// it are the setup button and its boxes, Dark screen, Full Script, the
+// report link and the way back. The line's own buttons (Next Word, Line,
+// Got it) and pause stay where they were. Each button is the same element
+// it always was, moved there at Start and put back where it came from when
+// the run ends, so the page before Start is unchanged.
 const setupbtn=document.getElementById("setupbtn");
-let setupOpen=false;
+const menubtn=document.getElementById("menubtn"),menupanel=document.getElementById("menupanel");
+let setupOpen=false,menuHome=null;
+function menuSet(open){document.body.classList.toggle("menuopen",!!open);
+ menubtn.innerHTML=open?"&#9776; Close":"&#9776; Menu";}
+menubtn.onclick=()=>menuSet(!document.body.classList.contains("menuopen"));
+document.getElementById("fsbtn").onclick=()=>{
+ const b=document.getElementById("ctxbtn");if(b){menuSet(false);b.click();}};
+function menuGather(){
+ if(menuHome)return;menuHome=[];
+ const take=(el,to,before)=>{if(!el)return;
+  const m=document.createComment("");el.before(m);menuHome.push([el,m]);
+  to.insertBefore(el,before||null);};
+ take(prevbtn.parentNode,document.getElementById("menurow"),menubtn);
+ const back=document.getElementById("backbtn");
+ [setupbtn,scope,mode,startat,document.getElementById("micwrap"),
+  document.getElementById("darkbtn"),document.getElementById("fsbtn"),
+  document.querySelector("#backbtn+a"),back].forEach(el=>take(el,menupanel));
+}
+function menuScatter(){
+ if(!menuHome)return;
+ menuHome.forEach(([el,m])=>{m.after(el);m.remove();});menuHome=null;
+ menupanel.appendChild(document.getElementById("fsbtn"));menuSet(false);
+}
 function tidy(){
  const on=running&&!TEST,B=document.body;
  B.classList.toggle("runon",on);B.classList.toggle("tidy",on&&!setupOpen);
+ if(on)menuGather();else menuScatter();
  if(!on)return;
  const pick=s=>{const o=s.options[s.selectedIndex];
   return o?o.textContent.replace(/\\s*\\([^)]*\\)\\s*$/,""):"";};
@@ -2202,7 +2251,7 @@ function start(q,at){
  pausebtn.textContent="\\u23F8";pausebtn.title="pause";
  startbtn.style.display="none";pausebtn.style.display="";
  prevbtn.style.display="";nextbtn.style.display="";
- setupOpen=false;tidy();
+ setupOpen=false;menuSet(false);tidy();
  // Phones only let audio begin inside a real tap: wake the effects
  // engine and the speech engine here, while this IS a real tap.
  if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();

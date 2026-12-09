@@ -177,9 +177,21 @@ PLAYPAGE = """<!DOCTYPE html>
  a{display:block;padding:.7rem 1rem;margin:.4rem 0;border:1px solid #2b3a5e;
    border-radius:10px;color:#e8e6df;text-decoration:none;background:#111a30}
  a:hover{border-color:#ffd75e;box-shadow:0 0 10px rgba(255,183,71,.35)}
- .intro{margin:1rem 0 1.6rem}
+ .intro{margin:.4rem 0 .6rem}
  .intro p{color:#9aa4c0;font-size:.92rem;margin:.55rem 0;line-height:1.55}
  .intro b{color:#c9d2ea;font-weight:600}
+ /* The directions fold away so the cast list is the first thing seen;
+    one line says how simple it is, one tap opens the rest. */
+ .lede{color:#c9d2ea;font-size:.98rem;margin:.6rem 0 .7rem;line-height:1.5}
+ details.how{margin:0 0 1.2rem;border:1px solid #2b3a5e;border-radius:10px;
+   background:#0d1526}
+ details.how summary{cursor:pointer;padding:.55rem .9rem;color:#ffd75e;
+   font-size:.9rem;list-style:none;display:flex;align-items:center;gap:.5rem}
+ details.how summary::-webkit-details-marker{display:none}
+ details.how summary::before{content:"\\25B8";color:#7d87a3}
+ details.how[open] summary::before{content:"\\25BE"}
+ details.how[open] summary{border-bottom:1px solid #2b3a5e}
+ details.how .intro{padding:0 .9rem .5rem}
  .hfhead{font-size:.74rem;letter-spacing:.09em;text-transform:uppercase;
    color:#7d87a3;margin:1.2rem 0 .45rem}
  .hfrow{display:flex;flex-wrap:wrap;gap:.5rem}
@@ -199,6 +211,9 @@ PLAYPAGE = """<!DOCTYPE html>
  #backbtn:hover{border-color:#ffd75e;color:#e8e6df}
 </style></head><body>
 <h1>&#127821; __TITLE__ <small>by __AUTHOR____YEARNOTE__</small></h1>
+<p class="lede">Pick your character, pick a scene, press the pineapple.
+Speak your line when the cue finishes.</p>
+<details class="how"><summary>How it works, voice commands and tips</summary>
 <div class="intro">
 <p>Pick a scene, press the pineapple. Speak your line when the cue
 finishes; it moves on when you land your last word.</p>
@@ -229,6 +244,7 @@ lets you pick any line of the scene to start from.</p>
  while practice keeps running. Double tap anywhere to bring it back.</div>
 </div>
 </div>
+</details>
 __LINKS__
 <a id="backbtn" href="index.html">&#8592; Choose Your Play</a>
 </body></html>
