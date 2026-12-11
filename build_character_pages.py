@@ -1958,12 +1958,15 @@ function step(){
    judging=true;noteListen();
    if(rec)simArmed=!!(l.sim&&l.sim.length);else startSim(l);
    my.textContent=rec?"":"No mic here: say it out loud anyway, then \\u25B6";};
-  if(earsNext())on();
-  // An iPhone with no listen open (the start of a run, or after a pause):
-  // its ears only open reliably straight after a real spoken phrase, so
-  // one word is said and the listen opens behind it, as behind any cue.
-  else ttsSpeak("Go.",1,NAME,()=>{on();
-   if(t===token&&running&&!paused&&rec&&rec.listen)rec.listen();});
+  // An iPhone with no listen open (the start of a run, or after a pause)
+  // opens one the way it does after a listen ends by itself: behind a
+  // phrase said at no volume. The first build said the word "Go" aloud
+  // here, because an iPhone listen opens most reliably straight after a
+  // real spoken phrase; taken out the same day (2026-12-11, his report
+  // from an iPhone: "it is trying to read the lines all it has to do is
+  // present the text"). This mode makes no voice at all.
+  const open=earsNext();on();
+  if(!open&&t===token&&running&&!paused&&rec&&rec.listen)rec.listen();
  }
  else if(mode.value==="drill"||mode.value==="quiz"){
   show(l,false);

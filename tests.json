@@ -104,7 +104,7 @@
   "knobs": "",
   "lines": [859, 861, 870, 887, 896, 902, 936, 941, 947, 954],
   "steps": [
-   "Press Start. The page says one word, Go, and then stays silent. There are 10 short lines.",
+   "Press Start. The page makes no sound in this mode. There are 10 short lines.",
    "Read each cue on the screen and say your line straight away, as fast as you like.",
    "Each time a line will not pass, or the mic seems to have stopped hearing you, tap Mark this moment, then tap Got it.",
    "At the end, tap It worked if the lines passed by voice without waiting, or It went wrong if not."
