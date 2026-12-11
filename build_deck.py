@@ -179,7 +179,7 @@ def product(t, kind, demo=False, sync=False):
         assert kind == "practice"
         # (the page writes the play arrow as a JS escape: backslash, u25B6)
         cut('my.textContent=rec?"":"No mic here: say it out loud anyway, then '
-            + chr(92) + 'u25B6";', "demoSay(l);", n=2)
+            + chr(92) + 'u25B6";', "demoSay(l);", n=3)
         cut("function initMic(){\n", DEMOSAY + "function initMic(){\n rec=null;return;\n")
 
     # ---- working notes stay home ----

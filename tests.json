@@ -94,5 +94,35 @@
    "Each time \"next line\" does not move it on within a count of three, tap Mark this moment, then say it again. If it still will not move, tap Got it.",
    "At the end, tap It worked if every \"next line\" moved on the first time, or It went wrong if any did not."
   ]
+ },
+
+ "speedios": {
+  "page": "CD_HAROLD",
+  "title": "Speed Mode on the iPhone",
+  "device": "iPhone, the way you normally practise",
+  "mode": "speed",
+  "knobs": "",
+  "lines": [859, 861, 870, 887, 896, 902, 936, 941, 947, 954],
+  "steps": [
+   "Press Start. The page says one word, Go, and then stays silent. There are 10 short lines.",
+   "Read each cue on the screen and say your line straight away, as fast as you like.",
+   "Each time a line will not pass, or the mic seems to have stopped hearing you, tap Mark this moment, then tap Got it.",
+   "At the end, tap It worked if the lines passed by voice without waiting, or It went wrong if not."
+  ]
+ },
+
+ "speedchime": {
+  "page": "CD_HAROLD",
+  "title": "Speed Mode on the iPhone, with the line sound",
+  "device": "iPhone, the way you normally practise",
+  "mode": "speed",
+  "knobs": "-speedchime",
+  "lines": [859, 861, 870, 887, 896, 902, 936, 941, 947, 954],
+  "steps": [
+   "Do this one after the Speed Mode test. Press Start. There are 10 short lines.",
+   "Read each cue and say your line straight away. This time a sound plays when a line passes.",
+   "Each time the line after a sound will not pass, tap Mark this moment, then tap Got it.",
+   "At the end, tap It worked if the sound did not get in the way, or It went wrong if lines stopped passing."
+  ]
  }
 }

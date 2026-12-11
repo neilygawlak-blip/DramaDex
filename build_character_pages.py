@@ -924,6 +924,7 @@ just speak when it's your turn.</div>
   <option value="scene">Full Scene (waits for you)</option>
   <option value="drill">Cue Lines Only (in order)</option>
   <option value="quiz">Cue Lines Random (quiz challenge)</option>
+  <option value="speed">Speed Mode (text only, mic stays on)</option>
   <option value="listen">Full Read Through</option>
   <option value="mine">My Lines Only (read to you)</option>
  </select>
@@ -1949,6 +1950,21 @@ function step(){
  mlog("line "+(pos+1)+" of "+queue.length+" up");
  if(mode.value!=="listen"&&mode.value!=="mine")noteLine(l);
  if(mode.value==="mine"){playMine(l,t);}
+ else if(SPEED()){
+  // Speed mode: the cue is only shown, nothing is spoken, and the ears
+  // are never cut, so the line can be said the moment the cue is read.
+  show(l,false);
+  const on=()=>{if(t!==token||!running||paused)return;
+   judging=true;noteListen();
+   if(rec)simArmed=!!(l.sim&&l.sim.length);else startSim(l);
+   my.textContent=rec?"":"No mic here: say it out loud anyway, then \\u25B6";};
+  if(earsNext())on();
+  // An iPhone with no listen open (the start of a run, or after a pause):
+  // its ears only open reliably straight after a real spoken phrase, so
+  // one word is said and the listen opens behind it, as behind any cue.
+  else ttsSpeak("Go.",1,NAME,()=>{on();
+   if(t===token&&running&&!paused&&rec&&rec.listen)rec.listen();});
+ }
  else if(mode.value==="drill"||mode.value==="quiz"){
   show(l,false);
   const wait=playSfx(l.cue.sfx);
@@ -2009,7 +2025,10 @@ function judged(l,text){
  // of the words caught, while a line moves on at 55%: his session notes
  // had 685 of 1,713 voice passes moving on in silence, and nine of
  // Harold's lines never once reaching it. The drawn check keeps its 90%.
- chime();
+ // Speed mode on an iPhone: its listen is still open here, and a sound
+ // played under an open listen has not been tried on a phone, so the
+ // chime waits for #speedchime on the address.
+ if(!(SPEED()&&rec&&rec.listen&&!SPEEDCHIME))chime();
  if(g.nailed){
   const fx=document.getElementById("nailfx");
   fx.innerHTML='<svg viewBox="0 0 52 52">'+
@@ -2268,7 +2287,45 @@ function stop(){running=false;sendSess(true);unlockWake();startbtn.style.display
  dropMic();}
 // The recognizer keeps the whole session's transcript until it is
 // restarted; a restart is how a line comes up blank instead of pre-lit.
-function freshEars(){judging=false;kept="";if(rec)try{rec.abort();}catch(_){/**/}}
+function freshEars(){judging=false;kept="";
+ // speed mode never cuts the ears: the next line marks where it begins
+ if(SPEED()&&running&&!paused)return;
+ if(rec)try{rec.abort();}catch(_){/**/}}
+// ---- speed mode (2026-12-11, his ask: "a text version of lines that
+// allows constant access of the mic so the user can read and respond to
+// the lines as quickly as possible ... dont even have audio") ----
+// Cue Lines Only with no voice: the cue is shown and never spoken, and the
+// ears stay open from one line to the next instead of being cut and opened
+// again. Every other mode starts each line with blank ears by restarting
+// them; here the recognizer keeps one long transcript, so each line begins
+// at a MARK instead: how many words had been heard when the line came up,
+// and the last of them. What is handed to the door is only what follows
+// the mark. The recognizer rewrites its recent words as it goes, and a
+// rewrite can leave fewer words in front of the mark, so when the word at
+// the mark is no longer the one remembered, the mark steps back to it
+// (three words at most). It never steps forward: a stray word of the old
+// line heard again costs nothing, a swallowed first word of the new line
+// would.
+const SPEED=()=>mode.value==="speed";
+const SPEEDCHIME=/speedchime/.test(location.hash);
+const wordsOf=s=>s.split(/\\s+/).filter(x=>x);
+function markOf(raw){const W=wordsOf(raw);return {n:W.length,last:W.length?norm(W[W.length-1]):""};}
+function afterMark(raw,M){
+ const W=wordsOf(raw);
+ if(!M||!M.n)return W.join(" ");
+ let at=Math.min(M.n,W.length);
+ if(M.last&&norm(W[at-1]||"")!==M.last)
+  for(let d=1;d<=3&&at-1-d>=0;d++)if(norm(W[at-1-d])===M.last){at-=d;break;}
+ return W.slice(at).join(" ");
+}
+let pcRaw="",pcMark=null;
+// A new line begins under ears that stay open. Answers false when an
+// iPhone has no listen open to mark, so the caller can open one.
+function earsNext(){
+ if(!rec)return true;
+ if(rec.next)return rec.next();
+ pcMark=markOf(pcRaw);mlog("pc ears kept open, "+pcMark.n+" words behind the mark");return true;
+}
 function jump(d){if(!running)return;
  if(sLine&&pos<queue.length)noteDone(DATA.lines[queue[pos]],d>0?"a":"b");
  hush();freshEars();
@@ -2381,6 +2438,13 @@ const READS=new Set(["read","reed","red"]);
 const THEIRS=new Set(["their","there","they're","theyre"]);
 let nwSeen=0,nwTok=-1;
 function readAloud(l,theirs){
+ // Speed mode has no voice: "read my line" shows the line, as the Line
+ // button does, and "read their line" has nothing to do (the cue is on
+ // the screen).
+ if(SPEED()){
+  if(!theirs&&stage.querySelector("#diff .pending:not(.show)")){
+   const b=document.getElementById("linebtn");if(b)b.click();}
+  return;}
  const t=token;
  judging=false;hush();
  if(rec)try{rec.abort();}catch(_){/**/}
@@ -2417,6 +2481,8 @@ function wordAloud(l){
  nxt.classList.add("show");
  const t=token,w=nxt.dataset.w||nxt.textContent;
  mlog("next word: "+w);noteHint("nw");
+ // speed mode: the word is shown, not said, and the ears are left alone
+ if(SPEED())return;
  // On a computer the ears are NOT cut for the word (2026-11-12). The
  // browser voice reports a single word finished about a second and a half
  // after starting it, and with the ears cut for that long, then wiped,
@@ -2483,7 +2549,9 @@ function heardNow(text){
  }
  if(simArmed&&heard.trim()){simArmed=false;startSim(l);}
  lightUp(heard);
- const pass=how=>{mlog("passed ("+how+")");noteDone(l,how);try{rec.abort();}catch(_){/**/}judged(l,heard);
+ const pass=how=>{mlog("passed ("+how+")");noteDone(l,how);
+  if(SPEED()){judged(l,heard);return;}
+  try{rec.abort();}catch(_){/**/}judged(l,heard);
   setTimeout(()=>{try{if(rec)rec.start();}catch(_){/**/}},300);};
  greenWait=false;
  if(doneEnough(l)){pass("v");return;}
@@ -2598,7 +2666,7 @@ function iosEars(SR){
   waiting=false;
   if(cur||!live())return;
   const r=new SR();r.continuous=B;r.interimResults=true;r.lang="en-US";
-  const id=++n;cur=r;last="";
+  const id=++n;cur=r;last="";r.raw="";r.mark=null;
   // mic-ready dot: this listen's sound has begun (or, should the phone
   // never say so, a second and a half after it said it was listening)
   const liveNow=()=>{if(cur===r&&!r.old&&!micLive){micLive=true;micMark();}};
@@ -2608,6 +2676,8 @@ function iosEars(SR){
   r.onstart=()=>{noteMic();mlog("#"+id+" listening");setTimeout(liveNow,1500);};
   r.onresult=e=>{if(cur!==r||r.old){mlog("#"+id+" result ignored (old)");return;}let t="";
    for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";
+   // speed mode: only what came after this line's mark counts
+   r.raw=t;if(r.mark)t=afterMark(t,r.mark)+" ";
    last=t;mlog("#"+id+" heard: "+t.trim());heardNow(carry+t);};
   r.onerror=e=>{mlog("#"+id+" error: "+e.error);if(e.error!=="aborted")noteErr(e.error);
    if(e.error==="not-allowed"||e.error==="service-not-allowed"){rec=null;
@@ -2654,6 +2724,13 @@ function iosEars(SR){
    if(B){settled("never waits");return;}
    settleT=setTimeout(()=>settled("capped at "+CAP+"ms, listen still open"),CAP);},
   start(){},stop(){if(cur)cur.old=true;},
+  // speed mode: a new line begins under the listen that is already open.
+  // Answers false when there is none (and none on its way) to mark.
+  next(){
+   if(waiting){carry="";last="";return true;}
+   if(!cur||cur.old)return false;
+   cur.mark=markOf(cur.raw);carry="";last="";
+   mlog("#"+n+" kept open, "+cur.mark.n+" words behind the mark");return true;},
  };
 }
 function initMic(){
@@ -2661,6 +2738,7 @@ function initMic(){
  if(!SR||location.protocol==="file:"){rec=null;SESS.ears="none";return;}
  if(IOSMIC){rec=IOSEARS||(IOSEARS=iosEars(SR));SESS.ears="iphone";mlog("iPhone ears");return;}
  rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang="en-US";
+ pcRaw="";pcMark=null;
  // Deliberately simple (reverted Aug 11 after two smarter versions felt
  // laggy and unreliable): the whole session transcript counts. The known
  // cost is that a real-voice cue heard through the speaker can light
@@ -2671,7 +2749,8 @@ function initMic(){
   for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";
   if(MICLOG&&judging&&performance.now()-pcLogT>400){pcLogT=performance.now();
    const w=t.trim().split(" ");mlog("pc heard "+w.length+" words, last: "+w.slice(-3).join(" "));}
-  heardNow(t);};
+  // speed mode: only what came after this line's mark counts
+  pcRaw=t;heardNow(pcMark?afterMark(t,pcMark):t);};
  rec.onstart=()=>mlog("pc listening");
  rec.onaudiostart=()=>{mlog("pc mic open");holdMic();micLive=true;micMark();};
  rec.onaudioend=()=>{mlog("pc mic closed");micLive=false;micMark();};
@@ -2689,7 +2768,7 @@ function initMic(){
  // which the door puts in front of whatever comes next. Only while a line
  // is being judged: every wipe the page itself makes (a pass, Got it, an
  // arrow, pause, a read) turns judging off or empties `heard` first.
- rec.onend=()=>{mlog("pc ended");SESS.restarts++;
+ rec.onend=()=>{mlog("pc ended");SESS.restarts++;pcRaw="";pcMark=null;
   if(judging&&heard.trim()){kept=heard;mlog("credit carried: "+norm(kept).split(" ").length+" words");}if(running&&!paused&&rec)try{rec.start();}catch(_){/**/}};
  SESS.ears="pc";
  try{rec.start();}catch(_){rec=null;SESS.ears="none";}
